@@ -1,13 +1,26 @@
 import React, { useEffect } from 'react';
 import { useMailStore } from '../stores/mailStore';
+import { useAvatarStore } from '../stores/avatarStore';
+import { useGameStore } from '../stores/gameStore';
+import type { TimeOfDay } from '../stores/gameStore';
 
 interface HUDProps {
   onHireClick: () => void;
   onMailClick: () => void;
+  avatarCount: number;
 }
 
-export default function HUD({ onHireClick, onMailClick }: HUDProps) {
+const TIME_ICONS: Record<TimeOfDay, string> = {
+  morning: '🌅',
+  afternoon: '☀️',
+  evening: '🌆',
+  night: '🌙',
+};
+
+export default function HUD({ onHireClick, onMailClick, avatarCount }: HUDProps) {
   const { unreadCount, fetchUnreadCount } = useMailStore();
+  const { avatars } = useAvatarStore();
+  const { xp, level, coins, timeOfDay } = useGameStore();
 
   useEffect(() => {
     fetchUnreadCount();
@@ -15,70 +28,70 @@ export default function HUD({ onHireClick, onMailClick }: HUDProps) {
     return () => clearInterval(interval);
   }, [fetchUnreadCount]);
 
+  const workingCount = avatars.filter(a => a.status === 'working').length;
+  const errorCount = avatars.filter(a => a.status === 'error').length;
+  const xpForNextLevel = level * 100;
+  const xpPercent = Math.min((xp / xpForNextLevel) * 100, 100);
+
   return (
-    <div style={{
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      padding: '12px 20px',
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      background: 'linear-gradient(180deg, rgba(20,20,40,0.9) 0%, transparent 100%)',
-      fontFamily: '"Courier New", monospace',
-      pointerEvents: 'none',
-    }}>
-      <div style={{ display: 'flex', gap: 10, pointerEvents: 'auto' }}>
-        <button onClick={onHireClick} style={{
-          background: '#4a3590',
-          border: '2px solid #ffd700',
-          borderRadius: 8,
-          padding: '8px 16px',
-          color: '#ffd700',
-          cursor: 'pointer',
-          fontFamily: '"Courier New", monospace',
-          fontSize: 13,
-          fontWeight: 'bold',
-        }}>
-          + Hire Avatar
-        </button>
+    <header className="hud">
+      <div className="hud-left">
+        <div className="hud-title">
+          <span className="hud-title-icon">🎮</span>
+          <span className="hud-title-text">PIXEL OFFICE</span>
+        </div>
+
+        <div className="hud-level-area">
+          <div className="hud-level-badge">{level}</div>
+          <div className="hud-xp-wrap">
+            <div className="hud-xp-bar">
+              <div className="hud-xp-fill" style={{ width: `${xpPercent}%` }} />
+            </div>
+            <span className="hud-xp-label">{xp}/{xpForNextLevel} XP</span>
+          </div>
+        </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 10, pointerEvents: 'auto' }}>
-        <button onClick={onMailClick} style={{
-          background: '#1a1a2e',
-          border: '2px solid #4a3590',
-          borderRadius: 8,
-          padding: '8px 16px',
-          color: '#e0e0e0',
-          cursor: 'pointer',
-          fontFamily: '"Courier New", monospace',
-          fontSize: 13,
-          position: 'relative',
-        }}>
+      <div className="hud-center">
+        <div className="hud-stat">
+          <span className="hud-stat-icon">👥</span>
+          <span className="hud-stat-value">{avatarCount}</span>
+          <span className="hud-stat-label">TEAM</span>
+        </div>
+        <div className="hud-stat">
+          <span className="hud-stat-icon">⚡</span>
+          <span className="hud-stat-value hud-stat-working">{workingCount}</span>
+          <span className="hud-stat-label">ACTIVE</span>
+        </div>
+        {errorCount > 0 && (
+          <div className="hud-stat">
+            <span className="hud-stat-icon">💥</span>
+            <span className="hud-stat-value hud-stat-error">{errorCount}</span>
+            <span className="hud-stat-label">ERRORS</span>
+          </div>
+        )}
+        <div className="hud-stat">
+          <span className="hud-stat-icon">🪙</span>
+          <span className="hud-stat-value hud-stat-coins">{coins}</span>
+          <span className="hud-stat-label">COINS</span>
+        </div>
+      </div>
+
+      <div className="hud-right">
+        <div className="hud-time">
+          <span className="hud-time-icon">{TIME_ICONS[timeOfDay]}</span>
+          <span className="hud-time-label">{timeOfDay}</span>
+        </div>
+        <button className="pixel-btn" onClick={onHireClick}>
+          + Hire
+        </button>
+        <button className="pixel-btn-secondary hud-mail-btn" onClick={onMailClick}>
           📬 Mail
           {unreadCount > 0 && (
-            <span style={{
-              position: 'absolute',
-              top: -6,
-              right: -6,
-              background: '#ef4444',
-              color: '#fff',
-              borderRadius: '50%',
-              width: 20,
-              height: 20,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 11,
-              fontWeight: 'bold',
-            }}>
-              {unreadCount}
-            </span>
+            <span className="hud-badge">{unreadCount}</span>
           )}
         </button>
       </div>
-    </div>
+    </header>
   );
 }

@@ -1,6 +1,7 @@
 import cron from 'node-cron';
 import { v4 as uuid } from 'uuid';
 import db from '../db/database.js';
+import { createMailFromRun } from './mailService.js';
 
 interface ScheduledTask {
   avatarId: string;
@@ -12,6 +13,12 @@ interface ScheduledTask {
 const scheduledTasks = new Map<string, ScheduledTask>();
 
 export function scheduleAvatarTask(avatarId: string, cronExpression: string, taskDescription: string) {
+  // Validate cron expression BEFORE storing the task
+  if (!cron.validate(cronExpression)) {
+    console.warn(`Invalid cron expression for avatar ${avatarId}: "${cronExpression}". Task not scheduled.`);
+    return null;
+  }
+
   const task: ScheduledTask = {
     avatarId,
     cronExpression,
@@ -33,12 +40,9 @@ export function scheduleAvatarTask(avatarId: string, cronExpression: string, tas
           UPDATE automation_runs SET status = ?, result = ?, finished_at = ? WHERE id = ?
         `).run('success', JSON.stringify({ message: result }), new Date().toISOString(), runId);
 
-        const avatar = db.prepare('SELECT name FROM avatars WHERE id = ?').get(avatarId) as any;
+        const avatar = db.prepare('SELECT name FROM avatars WHERE id = ?').get(avatarId) as { name: string };
 
-        db.prepare(`
-          INSERT INTO mail (id, avatar_id, subject, body, type)
-          VALUES (?, ?, ?, ?, ?)
-        `).run(uuid(), avatarId, `Task Complete: ${avatar?.name}`, result, 'success');
+        createMailFromRun(avatarId, `Task Complete: ${avatar.name}`, result, 'success');
 
         db.prepare('UPDATE avatars SET status = ? WHERE id = ?').run('idle', avatarId);
       } catch (err: any) {
@@ -46,22 +50,17 @@ export function scheduleAvatarTask(avatarId: string, cronExpression: string, tas
           UPDATE automation_runs SET status = ?, error = ?, finished_at = ? WHERE id = ?
         `).run('error', err.message, new Date().toISOString(), runId);
 
-        const avatar = db.prepare('SELECT name FROM avatars WHERE id = ?').get(avatarId) as any;
+        const avatar = db.prepare('SELECT name FROM avatars WHERE id = ?').get(avatarId) as { name: string };
 
-        db.prepare(`
-          INSERT INTO mail (id, avatar_id, subject, body, type)
-          VALUES (?, ?, ?, ?, ?)
-        `).run(uuid(), avatarId, `Task Failed: ${avatar?.name}`, err.message, 'error');
+        createMailFromRun(avatarId, `Task Failed: ${avatar.name}`, err.message, 'error');
 
         db.prepare('UPDATE avatars SET status = ? WHERE id = ?').run('error', avatarId);
       }
     },
   };
 
-  if (cron.validate(cronExpression)) {
-    const cronJob = cron.schedule(cronExpression, task.task, { scheduled: true });
-    task.cronJob = cronJob;
-  }
+  const cronJob = cron.schedule(cronExpression, task.task, { scheduled: true });
+  task.cronJob = cronJob;
 
   scheduledTasks.set(avatarId, task);
   return task;

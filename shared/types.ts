@@ -3,13 +3,17 @@ export interface Avatar {
   name: string;
   role: 'manager' | 'worker';
   personality: string;
-  spriteId: string;
-  positionX: number;
-  positionY: number;
-  automationType?: 'cron' | 'webhook' | 'manual';
+  sprite_id?: string;
+  spriteId?: string;
+  position_x?: number;
+  positionX?: number;
+  position_y?: number;
+  positionY?: number;
+  automation_type?: 'cron' | 'webhook' | 'manual' | null;
   automationConfig?: Record<string, unknown>;
   status: 'idle' | 'working' | 'error' | 'sleeping';
-  createdAt: string;
+  created_at?: string;
+  createdAt?: string;
 }
 
 export interface Memory {
@@ -22,12 +26,14 @@ export interface Memory {
 
 export interface Mail {
   id: string;
-  avatarId: string;
+  avatar_id?: string;
+  avatarId?: string;
   subject: string;
   body: string;
   type: 'info' | 'success' | 'error' | 'urgent';
-  read: boolean;
-  createdAt: string;
+  read: number;
+  created_at?: string;
+  createdAt?: string;
 }
 
 export interface AutomationRun {
@@ -41,6 +47,7 @@ export interface AutomationRun {
 }
 
 export interface ChatMessage {
+  id?: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
 }

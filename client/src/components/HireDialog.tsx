@@ -14,6 +14,8 @@ const PERSONALITY_PRESETS = [
 
 const SPRITE_OPTIONS = ['worker_1', 'worker_2', 'worker_3', 'worker_4'];
 
+const CRON_REGEX = /^([\d\*\/,\-]+)\s+([\d\*\/,\-]+)\s+([\d\*\/,\-]+)\s+([\d\*\/,\-]+)\s+([\d\*\/,\-]+)$/;
+
 export default function HireDialog({ onClose }: HireDialogProps) {
   const [name, setName] = useState('');
   const [personality, setPersonality] = useState(PERSONALITY_PRESETS[0].value);
@@ -21,128 +23,139 @@ export default function HireDialog({ onClose }: HireDialogProps) {
   const [cronExpression, setCronExpression] = useState('0 * * * *');
   const [taskDescription, setTaskDescription] = useState('');
   const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [cronError, setCronError] = useState<string | null>(null);
 
   const { addAvatar } = useAvatarStore();
 
-  const handleHire = async () => {
-    if (!name.trim()) return;
+  const validateCron = (expr: string): boolean => {
+    if (!expr.trim()) {
+      setCronError('Cron expression is required');
+      return false;
+    }
+    if (!CRON_REGEX.test(expr.trim())) {
+      setCronError('Invalid cron format. Use 5 fields: min hour day month weekday');
+      return false;
+    }
+    setCronError(null);
+    return true;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!name.trim()) {
+      setError('Name is required');
+      return;
+    }
+    if (!validateCron(cronExpression)) return;
+
     setCreating(true);
-    await addAvatar({
+    const result = await addAvatar({
       name: name.trim(),
       personality,
       spriteId,
       automationType: 'cron',
       automationConfig: {
-        cron: cronExpression,
-        description: taskDescription,
+        cron: cronExpression.trim(),
+        description: taskDescription.trim() || undefined,
       },
     });
     setCreating(false);
-    onClose();
-  };
 
-  const inputStyle: React.CSSProperties = {
-    width: '100%',
-    background: '#1a1a2e',
-    border: '1px solid #4a3590',
-    borderRadius: 8,
-    padding: '8px 12px',
-    color: '#e0e0e0',
-    fontSize: 13,
-    fontFamily: '"Courier New", monospace',
-    outline: 'none',
+    if (result) {
+      onClose();
+    } else {
+      setError('Failed to hire avatar. Please try again.');
+    }
   };
 
   return (
-    <div style={{
-      position: 'absolute',
-      left: '50%',
-      top: '50%',
-      transform: 'translate(-50%, -50%)',
-      width: 440,
-      background: 'rgba(20, 20, 40, 0.97)',
-      border: '2px solid #ffd700',
-      borderRadius: 12,
-      fontFamily: '"Courier New", monospace',
-      boxShadow: '0 0 40px rgba(255, 215, 0, 0.2)',
-      padding: 24,
-    }}>
-      <div style={{ color: '#ffd700', fontSize: 20, fontWeight: 'bold', marginBottom: 20, textAlign: 'center' }}>
-        🏢 Hire New Avatar
-      </div>
+    <div className="hire-dialog" onClick={(e) => e.stopPropagation()}>
+      <div className="hire-title">🏢 HIRE NEW AVATAR</div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div>
-          <label style={{ color: '#aaa', fontSize: 12 }}>Name</label>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Data Dave" style={inputStyle} />
+      {error && <div className="hire-error">{error}</div>}
+
+      <form className="hire-form" onSubmit={handleSubmit}>
+        <div className="hire-field">
+          <label>Name</label>
+          <input
+            className="pixel-input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Data Dave"
+            autoFocus
+          />
         </div>
 
-        <div>
-          <label style={{ color: '#aaa', fontSize: 12 }}>Personality</label>
-          <select value={personality} onChange={(e) => setPersonality(e.target.value)} style={{ ...inputStyle, cursor: 'pointer' }}>
+        <div className="hire-field">
+          <label>Personality</label>
+          <select
+            className="pixel-input"
+            value={personality}
+            onChange={(e) => setPersonality(e.target.value)}
+          >
             {PERSONALITY_PRESETS.map((p) => (
               <option key={p.label} value={p.value}>{p.label}</option>
             ))}
           </select>
         </div>
 
-        <div>
-          <label style={{ color: '#aaa', fontSize: 12 }}>Avatar Style</label>
-          <div style={{ display: 'flex', gap: 8 }}>
+        <div className="hire-field">
+          <label>Avatar Style</label>
+          <div className="hire-sprite-grid">
             {SPRITE_OPTIONS.map((s) => (
-              <button key={s} onClick={() => setSpriteId(s)} style={{
-                flex: 1,
-                padding: '8px',
-                background: spriteId === s ? '#4a3590' : '#1a1a2e',
-                border: `2px solid ${spriteId === s ? '#ffd700' : '#333'}`,
-                borderRadius: 8,
-                color: '#e0e0e0',
-                cursor: 'pointer',
-                fontSize: 20,
-              }}>
-                🧑‍💻
+              <button
+                key={s}
+                type="button"
+                className={`hire-sprite-option ${spriteId === s ? 'selected' : ''}`}
+                onClick={() => setSpriteId(s)}
+              >
+                <img src={`/sprites/${s}.svg`} alt={s} className="pixel-sprite" />
+                <span>{s.replace('_', ' ')}</span>
               </button>
             ))}
           </div>
         </div>
 
-        <div>
-          <label style={{ color: '#aaa', fontSize: 12 }}>Schedule (cron)</label>
-          <input value={cronExpression} onChange={(e) => setCronExpression(e.target.value)} placeholder="0 * * * *" style={inputStyle} />
-          <div style={{ color: '#555', fontSize: 10, marginTop: 4 }}>Default: every hour</div>
+        <div className="hire-field">
+          <label>Schedule (cron)</label>
+          <input
+            className="pixel-input"
+            value={cronExpression}
+            onChange={(e) => { setCronExpression(e.target.value); setCronError(null); }}
+            placeholder="0 * * * *"
+            style={cronError ? { borderColor: 'var(--accent-error)' } : undefined}
+          />
+          {cronError ? (
+            <div className="hire-cron-error">{cronError}</div>
+          ) : (
+            <div className="hire-cron-hint">Default: every hour (min hour day month weekday)</div>
+          )}
         </div>
 
-        <div>
-          <label style={{ color: '#aaa', fontSize: 12 }}>Task Description</label>
-          <textarea value={taskDescription} onChange={(e) => setTaskDescription(e.target.value)} placeholder="What should this avatar do?" rows={3} style={{ ...inputStyle, resize: 'vertical' }} />
+        <div className="hire-field">
+          <label>Task Description</label>
+          <textarea
+            className="pixel-input"
+            value={taskDescription}
+            onChange={(e) => setTaskDescription(e.target.value)}
+            placeholder="What should this avatar do?"
+            rows={3}
+            style={{ resize: 'vertical' }}
+          />
         </div>
 
-        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-          <button onClick={onClose} style={{
-            flex: 1,
-            padding: '10px',
-            background: '#333',
-            border: 'none',
-            borderRadius: 8,
-            color: '#aaa',
-            cursor: 'pointer',
-            fontFamily: '"Courier New", monospace',
-          }}>Cancel</button>
-          <button onClick={handleHire} disabled={!name.trim() || creating} style={{
-            flex: 1,
-            padding: '10px',
-            background: '#4a3590',
-            border: 'none',
-            borderRadius: 8,
-            color: '#ffd700',
-            cursor: !name.trim() || creating ? 'not-allowed' : 'pointer',
-            fontFamily: '"Courier New", monospace',
-            fontWeight: 'bold',
-          }}>
+        <div className="hire-actions">
+          <button type="button" className="pixel-btn-secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="pixel-btn" disabled={!name.trim() || creating}>
             {creating ? 'Hiring...' : '✨ Hire!'}
           </button>
         </div>
-      </div>
+      </form>
     </div>
   );
 }

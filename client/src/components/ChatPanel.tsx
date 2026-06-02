@@ -9,7 +9,7 @@ interface ChatPanelProps {
 
 export default function ChatPanel({ avatarId, onClose }: ChatPanelProps) {
   const [input, setInput] = useState('');
-  const { messages, sending, sendMessage, loadHistory } = useChatStore();
+  const { messages, sending, loading, sendMessage, loadHistory } = useChatStore();
   const { avatars } = useAvatarStore();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -32,118 +32,65 @@ export default function ChatPanel({ avatarId, onClose }: ChatPanelProps) {
   };
 
   return (
-    <div style={{
-      position: 'absolute',
-      right: 20,
-      top: 60,
-      bottom: 20,
-      width: 360,
-      background: 'rgba(20, 20, 40, 0.95)',
-      border: '2px solid #4a3590',
-      borderRadius: 12,
-      display: 'flex',
-      flexDirection: 'column',
-      fontFamily: '"Courier New", monospace',
-      boxShadow: '0 0 30px rgba(74, 53, 144, 0.4)',
-    }}>
-      {/* Header */}
-      <div style={{
-        padding: '12px 16px',
-        borderBottom: '1px solid #4a3590',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-      }}>
-        <div>
-          <span style={{ color: '#ffd700', fontSize: 16, fontWeight: 'bold' }}>
-            {avatar?.name || 'Avatar'}
-          </span>
-          <span style={{ color: '#888', fontSize: 12, marginLeft: 8 }}>
-            {avatar?.role === 'manager' ? '👔 Manager' : '🧑‍💻 Worker'}
-          </span>
+    <div className="chat-panel">
+      <div className="chat-header">
+        <div className="chat-header-info">
+          <img
+            src={`/sprites/${avatar?.sprite_id || 'worker_1'}.svg`}
+            alt={avatar?.name}
+            className="chat-header-sprite pixel-sprite"
+          />
+          <div>
+            <div className="chat-header-name">{avatar?.name || 'Avatar'}</div>
+            <div className="chat-header-role">
+              {avatar?.role === 'manager' ? 'Manager' : 'Worker'}
+            </div>
+          </div>
         </div>
-        <button onClick={onClose} style={{
-          background: 'none',
-          border: 'none',
-          color: '#888',
-          fontSize: 20,
-          cursor: 'pointer',
-        }}>x</button>
+        <button className="chat-close" onClick={onClose}>x</button>
       </div>
 
-      {/* Messages */}
-      <div style={{
-        flex: 1,
-        overflowY: 'auto',
-        padding: 16,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 12,
-      }}>
-        {history.map((msg, i) => (
-          <div key={i} style={{
-            alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
-            maxWidth: '80%',
-            padding: '8px 12px',
-            borderRadius: msg.role === 'user' ? '12px 12px 2px 12px' : '12px 12px 12px 2px',
-            background: msg.role === 'user' ? '#4a3590' : '#2d2d4e',
-            color: '#e0e0e0',
-            fontSize: 13,
-            lineHeight: 1.5,
-          }}>
-            {msg.content}
+      <div className="chat-messages">
+        {loading && history.length === 0 ? (
+          <div className="loading-spinner">
+            <span /><span /><span />
           </div>
-        ))}
+        ) : history.length === 0 ? (
+          <div className="chat-bubble system">
+            Start a conversation with {avatar?.name || 'your avatar'}...
+          </div>
+        ) : (
+          history.map((msg) => (
+            <div
+              key={msg.id || `${msg.role}-${msg.content.slice(0, 20)}`}
+              className={`chat-bubble ${msg.role}`}
+            >
+              {msg.content}
+            </div>
+          ))
+        )}
         {sending && (
-          <div style={{
-            alignSelf: 'flex-start',
-            padding: '8px 12px',
-            borderRadius: '12px 12px 12px 2px',
-            background: '#2d2d4e',
-            color: '#888',
-            fontSize: 13,
-          }}>
-            typing...
+          <div className="chat-typing">
+            <span /><span /><span />
           </div>
         )}
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input */}
-      <div style={{
-        padding: 12,
-        borderTop: '1px solid #4a3590',
-        display: 'flex',
-        gap: 8,
-      }}>
+      <div className="chat-input-area">
         <input
+          className="pixel-input"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-          placeholder={`Talk to ${avatar?.name || 'avatar'}...`}
-          style={{
-            flex: 1,
-            background: '#1a1a2e',
-            border: '1px solid #4a3590',
-            borderRadius: 8,
-            padding: '8px 12px',
-            color: '#e0e0e0',
-            fontSize: 13,
-            fontFamily: '"Courier New", monospace',
-            outline: 'none',
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              handleSend();
+            }
           }}
+          placeholder={`Talk to ${avatar?.name || 'avatar'}...`}
         />
-        <button onClick={handleSend} disabled={sending} style={{
-          background: '#4a3590',
-          border: 'none',
-          borderRadius: 8,
-          padding: '8px 16px',
-          color: '#ffd700',
-          cursor: sending ? 'not-allowed' : 'pointer',
-          fontSize: 13,
-          fontFamily: '"Courier New", monospace',
-        }}>
-          Send
+        <button className="chat-send-btn" onClick={handleSend} disabled={sending}>
+          {sending ? '...' : 'Send'}
         </button>
       </div>
     </div>
